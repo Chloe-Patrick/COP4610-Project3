@@ -1,0 +1,52 @@
+#include "fat32.h"
+#include "lexer.h"
+#include <string.h>
+
+static void command_exit(Fat32 *fs)
+{
+    fat32_close(fs);
+}
+
+int main(int argc, char *argv[])
+{
+    if (argc != 2) {
+        fprintf(stderr, "Usage: %s [FAT32 image]\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+    Fat32 fs;
+    if (!fat32_mount(&fs, argv[1])) return EXIT_FAILURE;
+    const char *image_name = strrchr(argv[1], '/');
+    image_name = image_name ? image_name + 1 : argv[1];
+    for (;;) {
+        printf("%s%s> ", image_name, fs.path);
+        fflush(stdout);
+        char *input = get_input();
+        if (!input) {
+            if (ferror(stdin)) fprintf(stderr, "Error: unable to read input.\n");
+            break;
+        }
+        tokenlist *tokens = get_tokens(input);
+        free(input);
+        if (!tokens) {
+            fprintf(stderr, "Error: out of memory.\n");
+            continue;
+        }
+        bool quit = false;
+        if (tokens->size) {
+            const char *cmd = tokens->items[0];
+            if (strcmp(cmd, "cd") == 0) {
+                if (tokens->size == 2) command_cd(&fs, tokens->items[1]);
+                else fprintf(stderr, "Usage: cd [DIRNAME]\n");
+            } else if (strcmp(cmd, "info") == 0 || strcmp(cmd, "ls") == 0 || strcmp(cmd, "exit") == 0) {
+                if (tokens->size != 1) fprintf(stderr, "Usage: %s\n", cmd);
+                else if (strcmp(cmd, "info") == 0) command_info(&fs);
+                else if (strcmp(cmd, "ls") == 0) command_ls(&fs);
+                else quit = true;
+            } else fprintf(stderr, "Error: unknown command '%s'.\n", cmd);
+        }
+        free_tokens(tokens);
+        if (quit) break;
+    }
+    command_exit(&fs);
+    return EXIT_SUCCESS;
+}
