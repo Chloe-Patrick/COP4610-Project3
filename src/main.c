@@ -37,6 +37,26 @@ int main(int argc, char *argv[])
             if (strcmp(cmd, "cd") == 0) {
                 if (tokens->size == 2) command_cd(&fs, tokens->items[1]);
                 else fprintf(stderr, "Usage: cd [DIRNAME]\n");
+            } else if (strcmp(cmd, "mkdir") == 0 || strcmp(cmd, "creat") == 0 ||
+                       strcmp(cmd, "close") == 0) {
+                if (tokens->size != 2) fprintf(stderr, "Usage: %s [NAME]\n", cmd);
+                else if (strcmp(cmd, "mkdir") == 0) command_mkdir(&fs, tokens->items[1]);
+                else if (strcmp(cmd, "creat") == 0) command_creat(&fs, tokens->items[1]);
+                else command_close(&fs, tokens->items[1]);
+            } else if (strcmp(cmd, "open") == 0 || strcmp(cmd, "lseek") == 0 ||
+                       strcmp(cmd, "read") == 0) {
+                if (tokens->size != 3) {
+                    fprintf(stderr, "Usage: %s [FILENAME] [%s]\n", cmd,
+                            strcmp(cmd, "open") == 0 ? "FLAGS" :
+                            strcmp(cmd, "lseek") == 0 ? "OFFSET" : "SIZE");
+                } else if (strcmp(cmd, "open") == 0) {
+                    command_open(&fs, tokens->items[1], tokens->items[2]);
+                } else if (strcmp(cmd, "lseek") == 0) {
+                    command_lseek(&fs, tokens->items[1], tokens->items[2]);
+                } else command_read(&fs, tokens->items[1], tokens->items[2]);
+            } else if (strcmp(cmd, "lsof") == 0) {
+                if (tokens->size == 1) command_lsof(&fs);
+                else fprintf(stderr, "Usage: lsof\n");
             } else if (strcmp(cmd, "info") == 0 || strcmp(cmd, "ls") == 0 || strcmp(cmd, "exit") == 0) {
                 if (tokens->size != 1) fprintf(stderr, "Usage: %s\n", cmd);
                 else if (strcmp(cmd, "info") == 0) command_info(&fs);

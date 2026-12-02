@@ -28,6 +28,17 @@ bool fat32_read(Fat32 *fs, uint64_t offset, void *buffer, size_t size)
     return true;
 }
 
+bool fat32_write(Fat32 *fs, uint64_t offset, const void *buffer, size_t size)
+{
+    if (offset > fs->image_size || size > fs->image_size - offset ||
+        fseeko(fs->image, (off_t)offset, SEEK_SET) != 0 ||
+        fwrite(buffer, 1, size, fs->image) != size || fflush(fs->image) != 0) {
+        fprintf(stderr, "Error: unable to write image at byte %" PRIu64 ".\n", offset);
+        return false;
+    }
+    return true;
+}
+
 bool fat32_valid_cluster(const Fat32 *fs, uint32_t cluster)
 {
     return cluster >= 2 && cluster <= fs->total_clusters + 1U && cluster < 0x0FFFFFF0U;
@@ -58,8 +69,7 @@ bool fat32_mount(Fat32 *fs, const char *filename)
 {
     unsigned char boot[512];
     memset(fs, 0, sizeof *fs);
-    /* Parts 1 and 2 never need to write to the disk image. */
-    fs->image = fopen(filename, "rb");
+    fs->image = fopen(filename, "r+b");
     if (!fs->image) {
         perror(filename);
         return false;
@@ -78,6 +88,9 @@ bool fat32_mount(Fat32 *fs, const char *filename)
     fs->fat_size = read32(boot + 36);
     uint16_t flags = read16(boot + 40);
     fs->active_fat = (flags & 0x80) ? (flags & 0x0F) : 0;
+    fs->mirror_fats = !(flags & 0x80);
+    fs->fsinfo_sector = read16(boot + 48);
+    fs->backup_boot = read16(boot + 50);
     fs->root_cluster = read32(boot + 44);
 
     uint16_t bps = fs->bytes_per_sector;
@@ -117,6 +130,11 @@ invalid:
 
 void fat32_close(Fat32 *fs)
 {
+    for (size_t i = 0; i < MAX_OPEN_FILES; ++i) {
+        free(fs->open_files[i].path);
+        fs->open_files[i].path = NULL;
+        fs->open_files[i].used = false;
+    }
     if (fs->image) fclose(fs->image);
     free(fs->path);
     fs->image = NULL;
