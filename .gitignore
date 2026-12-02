@@ -1,0 +1,6 @@
+/bin/
+/obj/
+/filesys
+*.img
+*.img.tar.gz
+.DS_Store
