@@ -41,6 +41,7 @@ void add_token(tokenlist *tokens, char *item)
     tokens->items[tokens->size] = NULL;
 }
 
+/* Preserve a quoted string (including its quotes) as a single argument. */
 tokenlist *get_tokens(char *input)
 {
     char *buf = malloc(strlen(input) + 1);
@@ -48,16 +49,28 @@ tokenlist *get_tokens(char *input)
     strcpy(buf, input);
     tokenlist *tokens = new_tokenlist();
     if (!tokens) { free(buf); return NULL; }
-    char *tok = strtok(buf, " \t\r\n");
-    while (tok) {
+    char *p = buf;
+    while (*p) {
+        while (*p && strchr(" \t\r\n", *p)) ++p;
+        if (!*p) break;
+        char *start = p;
+        if (*p == '"') {
+            ++p;
+            while (*p && *p != '"') ++p;
+            if (*p) ++p;
+        } else {
+            while (*p && !strchr(" \t\r\n", *p)) ++p;
+        }
+        char saved = *p;
+        *p = '\0';
         size_t previous = tokens->size;
-        add_token(tokens, tok);
+        add_token(tokens, start);
+        *p = saved;
         if (tokens->size == previous) {
             free(buf);
             free_tokens(tokens);
             return NULL;
         }
-        tok = strtok(NULL, " \t\r\n");
     }
     free(buf);
     return tokens;

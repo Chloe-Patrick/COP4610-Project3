@@ -54,6 +54,17 @@ int main(int argc, char *argv[])
                 } else if (strcmp(cmd, "lseek") == 0) {
                     command_lseek(&fs, tokens->items[1], tokens->items[2]);
                 } else command_read(&fs, tokens->items[1], tokens->items[2]);
+            } else if (strcmp(cmd, "write") == 0 || strcmp(cmd, "mv") == 0) {
+                if (tokens->size != 3) {
+                    fprintf(stderr, "Usage: %s [NAME] [%s]\n", cmd,
+                            strcmp(cmd, "write") == 0 ? "STRING" : "DESTINATION");
+                } else if (strcmp(cmd, "write") == 0) {
+                    command_write(&fs, tokens->items[1], tokens->items[2]);
+                } else command_mv(&fs, tokens->items[1], tokens->items[2]);
+            } else if (strcmp(cmd, "rm") == 0 || strcmp(cmd, "rmdir") == 0) {
+                if (tokens->size != 2) fprintf(stderr, "Usage: %s [NAME]\n", cmd);
+                else if (strcmp(cmd, "rm") == 0) command_rm(&fs, tokens->items[1]);
+                else command_rmdir(&fs, tokens->items[1]);
             } else if (strcmp(cmd, "lsof") == 0) {
                 if (tokens->size == 1) command_lsof(&fs);
                 else fprintf(stderr, "Usage: lsof\n");
