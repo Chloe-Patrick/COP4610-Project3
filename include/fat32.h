@@ -62,4 +62,18 @@ void command_lsof(Fat32 *fs);
 void command_lseek(Fat32 *fs, const char *name, const char *offset);
 void command_read(Fat32 *fs, const char *name, const char *size);
 
+/* Parts 5 and 6: shared directory allocation helpers and commands. */
+typedef struct {
+    uint64_t offset, next_offset;
+    uint32_t tail, tail_value;
+    bool extend, end_marker, has_next;
+} Fat32Slot;
+bool fat32_find_slot(Fat32 *fs, uint32_t directory, Fat32Slot *slot);
+bool fat32_encode_name(const char *name, unsigned char raw[11]);
+void fat32_invalidate_hints(Fat32 *fs);
+void command_write(Fat32 *fs, const char *name, const char *quoted);
+void command_mv(Fat32 *fs, const char *name, const char *destination);
+void command_rm(Fat32 *fs, const char *name);
+void command_rmdir(Fat32 *fs, const char *name);
+
 #endif

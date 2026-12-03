@@ -44,6 +44,13 @@ static void invalidate_hint(Fat32 *fs, uint32_t sector)
         fat32_write(fs, offset + 488, unknown, sizeof unknown);
 }
 
+void fat32_invalidate_hints(Fat32 *fs)
+{
+    invalidate_hint(fs, fs->fsinfo_sector);
+    if (fs->backup_boot && fs->backup_boot != 0xFFFF)
+        invalidate_hint(fs, (uint32_t)fs->backup_boot + fs->fsinfo_sector);
+}
+
 static size_t cluster_size(const Fat32 *fs)
 {
     return (size_t)fs->bytes_per_sector * fs->sectors_per_cluster;
@@ -61,9 +68,7 @@ static uint32_t allocate_cluster(Fat32 *fs)
         bool ok = fat32_write(fs, fat32_cluster_offset(fs, c), zero, cluster_size(fs));
         free(zero);
         if (!ok || !fat32_set_cluster(fs, c, 0x0FFFFFFFU)) return 0;
-        invalidate_hint(fs, fs->fsinfo_sector);
-        if (fs->backup_boot && fs->backup_boot != 0xFFFF)
-            invalidate_hint(fs, (uint32_t)fs->backup_boot + fs->fsinfo_sector);
+        fat32_invalidate_hints(fs);
         return c;
     }
     fprintf(stderr, "Error: no free clusters.\n");
@@ -71,7 +76,7 @@ static uint32_t allocate_cluster(Fat32 *fs)
 }
 
 /* Make an uppercase, space-padded short name. */
-static bool encode_name(const char *name, unsigned char raw[11])
+bool fat32_encode_name(const char *name, unsigned char raw[11])
 {
     size_t base = 0, ext = 0;
     bool extension = false;
@@ -105,19 +110,13 @@ static void make_entry(unsigned char raw[32], const unsigned char name[11],
     raw[27] = (unsigned char)(cluster >> 8);
 }
 
-typedef struct {
-    uint64_t offset, next_offset;
-    uint32_t tail, tail_value;
-    bool extend, end_marker, has_next;
-} Slot;
-
 /* Reuse deleted entries, stop at end marker, or request directory growth. */
-static bool find_slot(Fat32 *fs, Slot *slot)
+bool fat32_find_slot(Fat32 *fs, uint32_t directory, Fat32Slot *slot)
 {
     size_t size = cluster_size(fs);
     unsigned char *buf = malloc(size);
     if (!buf) { fprintf(stderr, "Error: out of memory.\n"); return false; }
-    uint32_t c = fs->current_cluster;
+    uint32_t c = directory;
     bool ok = false;
     memset(slot, 0, sizeof *slot);
     for (uint32_t count = 0; count < fs->total_clusters; ++count) {
@@ -176,15 +175,15 @@ static void create_entry(Fat32 *fs, const char *name, bool directory)
 {
     unsigned char short_name[11], raw[32];
     DirEntry existing;
-    if (!encode_name(name, short_name)) {
+    if (!fat32_encode_name(name, short_name)) {
         fprintf(stderr, "Error: invalid short FAT32 name '%s'.\n", name);
         return;
     }
     int found = fat32_find(fs, fs->current_cluster, name, &existing);
     if (found < 0) return;
     if (found) { fprintf(stderr, "Error: '%s' already exists.\n", name); return; }
-    Slot slot;
-    if (!find_slot(fs, &slot)) return;
+    Fat32Slot slot;
+    if (!fat32_find_slot(fs, fs->current_cluster, &slot)) return;
     uint32_t child = 0, growth = 0;
     if (directory) {
         child = allocate_cluster(fs);
