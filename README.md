@@ -1,43 +1,112 @@
-# FAT32 File System Utility — Parts 1 and 2
+# COP4610 Project 3: FAT32 File System
 
-A user-space C shell that reads a raw FAT32 volume image. It implements mounting, boot-sector information, directory navigation and listing, and safe shutdown. The image is opened read-only; none of these commands writes to it.
+## Project Description
 
-## Group members and division of labor
+This project implements a user-space shell utility in C that interprets and manipulates a FAT32 file system image. The program supports mounting, navigation, creation, reading, updating, and deletion of files and directories. It also implements error handling, open file tracking, and cluster allocation and reclamation.
 
-Complete the group names, FSU emails and actual assignments before submission. This implementation covers Part 1 (mounting, `info`, `exit`) and Part 2 (`cd`, `ls`). Parts 3–6 and extra credit are not included.
+## Group Members
 
-## Files
+- Chloe Patrick – cjp22n@fsu.edu
+- Santiago Romero - sar22m@fsu.edu
 
-- `src/main.c`: command loop, prompt, argument validation and exit.
-- `src/fat32.c`: mount, BPB parsing, cluster offsets, FAT traversal and image reads.
-- `src/directory.c`: directory entries, lookup, `cd` and `ls`.
-- `src/lexer.c`: starter lexer interface, updated for safe EOF and allocation handling.
-- `include/fat32.h`, `include/lexer.h`: shared structures and declarations.
-- `Makefile`: builds using GCC and make.
+## Division of Labor
 
-## Build and run (Linux)
+| Part | Responsibilities | Group Member |
+|---|---|---|
+| Part 1: Mounting | Image mounting, info, exit | Santiago Romero |
+| Part 2: Navigation | cd, ls | Santiago Romero |
+| Part 3: Create | mkdir, creat | Chloe Patrick |
+| Part 4: Read | open, close, lsof, lseek, read | Chloe Patrick |
+| Part 5: Update | write, mv | Chloe Patrick |
+| Part 6: Delete | rm, rmdir | Chloe Patrick |
 
-Extract the supplied `fat32.img.tar.gz` and place `fat32.img` in the project directory (or provide its path).
 
-```sh
-make
-./filesys fat32.img
-# Alternatively:
-./bin/filesys fat32.img
-make run IMAGE=fat32.img
-```
 
-`make clean` removes build outputs.
+## File Listing
 
-## Commands
+| File | Description |
+|---|---|
+| `src/main.c` | Main shell loop, command processing, and argument validation. |
+| `src/fat32.c` | FAT32 mounting, boot sector parsing, cluster traversal, and image input/output. |
+| `src/directory.c` | Directory traversal, entry lookup, and navigation commands. |
+| `src/create.c` | File creation, directory creation, and cluster allocation. |
+| `src/file.c` | Open file tracking and implementation of open, close, lsof, lseek, and read. |
+| `src/modify.c` | Implementation of write, mv, rm, and rmdir. |
+| `src/lexer.c` | Command tokenization and quoted string handling. |
+| `include/fat32.h` | FAT32 structures, constants, and function declarations. |
+| `include/lexer.h` | Lexer structures and function declarations. |
+| `Makefile` | Compiles the source files and generates the filesys executable. |
+| `.gitignore` | Excludes specified local and generated files from version control. |
+| `README.md` | Project documentation. |
 
-- `info`: prints the six requested boot-sector/image statistics.
-- `ls`: lists live short-name file and directory entries, following all directory clusters. Deleted entries, volume labels and long-name metadata are skipped. The FAT32 root has no physical dot entries; subdirectories list `.` and `..`.
-- `cd DIRNAME`: changes to a child directory (case-insensitive); also supports `.`, `..` and `/`. A failed lookup does not change the current directory.
-- `exit`: closes the image and frees resources. End-of-input also exits safely.
+## Compilation
 
-## Considerations
+Compile the project using:
 
-Only short 8.3 names are supported; long-name aliases are displayed using their short names. `cd` accepts a single directory name, not a multi-component path. The input image is assumed to be a raw FAT32 volume, rather than a partitioned disk image. `info` reports the physical image length and the number of 4-byte entry slots in one FAT, including reserved and padding slots. Later write commands will need a writable mount and their own validated write helpers.
+    make
 
-Tested with GCC on Linux and the supplied FAT32 image; not tested on FSU's linprog server.
+The executable is generated in `bin/filesys`.
+
+To remove compiled files, use:
+
+    make clean
+
+## Running the Program
+
+Extract the provided FAT32 image:
+
+    tar -xzf fat32.img.tar.gz
+
+Run the program:
+
+    ./filesys fat32.img
+
+Alternatively, run:
+
+    ./bin/filesys fat32.img
+
+To safely terminate the program, enter:
+
+    exit
+
+## Supported Commands
+
+| Command | Description |
+|---|---|
+| `info` | Displays FAT32 image information. |
+| `exit` | Safely terminates the program. |
+| `cd DIRNAME` | Changes the current directory. |
+| `ls` | Lists files and directories. |
+| `mkdir DIRNAME` | Creates a directory. |
+| `creat FILENAME` | Creates an empty file. |
+| `open FILENAME FLAGS` | Opens a file with the specified access mode. |
+| `close FILENAME` | Closes an open file. |
+| `lsof` | Lists all open files. |
+| `lseek FILENAME OFFSET` | Changes the current file offset. |
+| `read FILENAME SIZE` | Reads data from an open file. |
+| `write FILENAME "STRING"` | Writes data to an open file. |
+| `mv SOURCE DESTINATION` | Moves or renames a file or directory. |
+| `rm FILENAME` | Deletes a closed file and reclaims its clusters. |
+| `rmdir DIRNAME` | Deletes an empty directory and reclaims its clusters. |
+
+## Testing
+
+The project was compiled successfully on FSU's linprog8 server without compiler errors or warnings. Testing was performed using a copy of the provided FAT32 image.
+
+Tests included:
+
+- File and directory creation and navigation.
+- File reading, writing, and overwriting.
+- File extension and offset updates.
+- Writing and reading across multiple clusters.
+- File and directory movement and renaming.
+- File and directory deletion.
+- Error handling for invalid operations and access modes.
+
+## Limitations and Assumptions
+
+- A maximum of 10 files may be opened simultaneously.
+- Only short FAT32 file and directory names are supported.
+- Multi-component path expansion is not supported.
+- File and directory names cannot contain spaces.
+- Strings passed to the write command must be enclosed in double quotation marks.
